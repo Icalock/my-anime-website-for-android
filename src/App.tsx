@@ -5,8 +5,9 @@ const BLOCKED_STREAM_HOSTS = ['yourupload', 'your upload', 'uqload']
 
 const DEFAULT_ADDON_URLS: string[] = [
   'https://anime-kitsu.strem.fun/manifest.json',
-  'https://www.anime-layom-test.tech/manifest.json',
   'https://animes-addon.vercel.app/manifest.json',
+  'https://pigamer37.alwaysdata.net/manifest.json',
+  'https://www.anime-layom-test.tech/manifest.json',
 ]
 
 const paths: Record<string, ReactNode> = {
