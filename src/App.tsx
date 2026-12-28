@@ -297,6 +297,18 @@ async function fetchJson<T>(targetUrl: string, proxy: string, timeoutMs = 12000,
   }
 }
 
+async function fetchManifestWithFallback(rawUrl: string, proxy: string, signal?: AbortSignal) {
+  const normalized = normalizeManifestUrl(rawUrl)
+  try {
+    const data = await fetchJson<unknown>(normalized.manifestUrl, proxy, 12000, signal)
+    return { url: rawUrl, addon: parseAddon(data, normalized.manifestUrl, normalized.configureUrl) }
+  } catch (proxyErr) {
+    if (!proxy.trim()) throw proxyErr
+    const data = await fetchJson<unknown>(normalized.manifestUrl, '', 12000, signal)
+    return { url: rawUrl, addon: parseAddon(data, normalized.manifestUrl, normalized.configureUrl) }
+  }
+}
+
 function stremioEndpoint(manifestUrl: string, resourcePath: string) {
   const parsed = new URL(manifestUrl)
   const basePath = parsed.pathname.replace(/\/manifest\.json$/i, '').replace(/\/+$/, '')
@@ -419,23 +431,80 @@ function isMp4StreamOption(item: PlayableStreamOption): boolean {
   return hasMp4Keyword && !isExplicitlyOtherContainer
 }
 
+function isLatinoStream(item: PlayableStreamOption): boolean {
+  const t = normalize(`${item.rawLabel} ${item.label}`)
+  const url = normalize(item.source.url)
+  return (
+    t.includes('latino') ||
+    t.includes('lat') ||
+    t.includes('mx dub') ||
+    t.includes('mx latino') ||
+    t.includes('espanol latino') ||
+    t.includes('español latino') ||
+    t.includes('latanime') ||
+    /\bdub\b/.test(t) ||
+    url.includes('latino')
+  )
+}
+
+function isJapaneseStream(item: PlayableStreamOption): boolean {
+  const t = normalize(`${item.rawLabel} ${item.label}`)
+  const url = normalize(item.source.url)
+  return (
+    t.includes('japones') ||
+    t.includes('japonés') ||
+    t.includes('japanese') ||
+    t.includes('sub') ||
+    t.includes('vos') ||
+    t.includes('original') ||
+    url.includes('sub')
+  )
+}
+
 function buildPrioritizedStreams(items: PlayableStreamOption[]): PlayableStreamOption[] {
   const safe = items.filter((item) => !isBlockedStream(item.rawLabel) && !isBlockedStream(item.source.url))
-  const mp4Ranked = safe.filter(isMp4StreamOption).map((item, idx) => {
-    const t = normalize(item.rawLabel)
-    const isLatino = t.includes('latino') || t.includes('mx dub') || t.includes('mx latino') || /\bdub\b/.test(t)
-    const tag = isLatino ? 'Español Latino' : 'Sub / Original'
-    return {
-      ...item,
-      source: { ...item.source, kind: 'video' as const },
-      label: `MP4 ${tag} · ${item.label}`.slice(0, 64),
-      id: item.id || `mp4-${idx}`,
-    }
-  })
+  const mp4Pool = safe.filter(isMp4StreamOption)
+  const pool = mp4Pool.length ? mp4Pool : safe
+  if (!pool.length) return []
 
-  const mp4Urls = new Set(mp4Ranked.map((m) => m.source.url))
-  const fallbacks = safe.filter((item) => !mp4Urls.has(item.source.url))
-  return [...mp4Ranked, ...fallbacks]
+  const deduplicated: PlayableStreamOption[] = []
+  const seenUrls = new Set<string>()
+  for (const item of pool) {
+    if (seenUrls.has(item.source.url)) continue
+    seenUrls.add(item.source.url)
+    deduplicated.push(item)
+  }
+
+  const latinoCandidate = deduplicated.find(isLatinoStream)
+  const fourthItem = pool[3]
+  const fourthIsUsable =
+    fourthItem &&
+    (!latinoCandidate || fourthItem.source.url !== latinoCandidate.source.url) &&
+    (isJapaneseStream(fourthItem) || !isLatinoStream(fourthItem))
+
+  const japaneseCandidate =
+    (fourthIsUsable ? fourthItem : undefined) ??
+    deduplicated.find((item) => item.source.url !== latinoCandidate?.source.url && isJapaneseStream(item)) ??
+    deduplicated.find((item) => item.source.url !== latinoCandidate?.source.url)
+
+  const result: PlayableStreamOption[] = []
+  if (latinoCandidate) {
+    result.push({
+      ...latinoCandidate,
+      id: 'mp4-latino',
+      source: { ...latinoCandidate.source, kind: 'video' as const },
+      label: `MP4 Español Latino · ${latinoCandidate.label}`.slice(0, 64),
+    })
+  }
+  if (japaneseCandidate) {
+    result.push({
+      ...japaneseCandidate,
+      id: 'mp4-japones',
+      source: { ...japaneseCandidate.source, kind: 'video' as const },
+      label: `MP4 Japonés · ${japaneseCandidate.label}`.slice(0, 64),
+    })
+  }
+  return result
 }
 
 function pickBestVtt(subtitles: StremioSubtitle[] | undefined) {
@@ -526,13 +595,13 @@ function AddonPanel({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-2xl font-bold uppercase">Instalados ({addons.length})</h3>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={onRetryDefaults} className={action}>Reintentar</button>
+              <button type="button" onClick={onRetryDefaults} className={action}>Reintentar por defecto</button>
               <span className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-muted">{activeCount} activos</span>
             </div>
           </div>
           {failedDefaults.length > 0 && (
             <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              <p className="font-bold uppercase">No respondieron al cargar:</p>
+              <p className="font-bold uppercase">Algunas extensiones por defecto no respondieron:</p>
               <ul className="mt-1.5 space-y-1">
                 {failedDefaults.map(([failedUrl, reason]) => (
                   <li key={failedUrl} className="break-all">{failedUrl} — {reason}</li>
@@ -908,23 +977,22 @@ export default function App() {
   useEffect(() => { writeStorage(STORAGE_KEYS.dismissedDefaults, dismissedDefaults) }, [dismissedDefaults])
 
   async function installByUrl(rawUrl: string, explicitConfigureUrl?: string): Promise<Addon> {
-    const normalized = normalizeManifestUrl(rawUrl)
-    const data = await fetchJson<unknown>(normalized.manifestUrl, proxy)
-    const addon = parseAddon(data, normalized.manifestUrl, explicitConfigureUrl ?? normalized.configureUrl)
+    const { addon } = await fetchManifestWithFallback(rawUrl, proxy)
+    const finalAddon: Addon = explicitConfigureUrl && addon.format === 'stremio' ? { ...addon, configureUrl: explicitConfigureUrl } : addon
     setAddons((prev) => {
-      const idx = prev.findIndex((i) => i.url === addon.url)
-      if (idx === -1) return [...prev, addon]
+      const idx = prev.findIndex((i) => i.url === finalAddon.url)
+      if (idx === -1) return [...prev, finalAddon]
       const copy = [...prev]
-      copy[idx] = { ...addon, enabled: prev[idx].enabled }
+      copy[idx] = { ...finalAddon, enabled: prev[idx].enabled }
       return copy
     })
-    setDismissedDefaults((prev) => prev.filter((u) => u !== addon.url))
+    setDismissedDefaults((prev) => prev.filter((u) => u !== finalAddon.url))
     setDefaultErrors((prev) => {
       const next = { ...prev }
-      delete next[addon.url]
+      delete next[finalAddon.url]
       return next
     })
-    return addon
+    return finalAddon
   }
 
   useEffect(() => {
@@ -939,11 +1007,7 @@ export default function App() {
 
     let cancelled = false
     void Promise.allSettled(
-      missing.map(async (rawUrl) => {
-        const normalized = normalizeManifestUrl(rawUrl)
-        const data = await fetchJson<unknown>(normalized.manifestUrl, proxy)
-        return { url: rawUrl, addon: parseAddon(data, normalized.manifestUrl, normalized.configureUrl) }
-      }),
+      missing.map((rawUrl) => fetchManifestWithFallback(rawUrl, proxy, undefined)),
     ).then((results) => {
       if (cancelled) return
       const installed: Addon[] = []
