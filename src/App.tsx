@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 
-const IPA_DOWNLOAD_URL = '/WazaAnime.ipa'
 const PREFERRED_ADDON_NAME = 'Anime Kitsu'
 const BLOCKED_STREAM_HOSTS = ['yourupload', 'your upload', 'uqload']
 
@@ -1113,23 +1112,6 @@ export default function App() {
                 <p className="mt-2 text-sm text-muted">Catálogo, progreso de episodios y reanudación automática.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <a
-                  href={IPA_DOWNLOAD_URL}
-                  download="WazaAnime.ipa"
-                  className="flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-canvas px-4 text-sm font-bold text-ink transition-colors hover:border-accent hover:text-accent"
-                >
-                  <span className="text-accent"><Icon name="apple" size={18} /></span>
-                  Descargar en iOS
-                </a>
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl border border-line bg-canvas/70 px-4 text-sm font-bold text-muted opacity-75"
-                >
-                  <Icon name="android" size={18} />
-                  Próximamente
-                </button>
                 <a
                   href="https://instagram.com/dj.waza"
                   target="_blank"
