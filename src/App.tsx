@@ -1,7 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
-import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
-import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
-import BookmarkRoundedIcon from '@mui/icons-material/BookmarkRounded'
 
 const PREFERRED_ADDON_NAME = 'Anime Kitsu'
 const BLOCKED_STREAM_HOSTS = ['yourupload', 'your upload', 'uqload']
@@ -26,6 +23,9 @@ const paths: Record<string, ReactNode> = {
   star: <path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="currentColor" stroke="none" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   bookmark: <path d="M6 4h12v16l-6-4-6 4Z" />,
+  home: <path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" />,
+  library: <><rect x="3" y="4" width="5" height="16" rx="1" /><rect x="8" y="4" width="5" height="16" rx="1" /><path d="m14 6 4-1 4 14-4 1z" /></>,
+  list: <><path d="m3 6 1 1 2-2M9 6h12m-18 6 1 1 2-2m3 1h12m-18 6 1 1 2-2m3 1h12" /></>,
   addon: <path d="M20 9h-3V6a2 2 0 0 0-4 0v3H9V6a2 2 0 0 0-4 0v3H3v4h3a2 2 0 0 1 0 4H3v4h6v-3a2 2 0 0 1 4 0v3h7v-4h-3a2 2 0 0 1 0-4h3Z" />,
   external: <><path d="M14 4h6v6" /><path d="M10 14 20 4" /><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5" /></>,
   copy: <><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
@@ -169,6 +169,12 @@ function StremioPosterCard({
 }
 
 type View = 'Inicio' | 'Explorar' | 'Mi lista'
+const navigation = [
+  { title: 'Inicio', icon: 'home' },
+  { title: 'Explorar', icon: 'library' },
+  { title: 'Mi lista', icon: 'list' },
+] as const
+
 type MediaSource = { url: string; kind: 'hls' | 'video' | 'embed' }
 type ExternalKind = MediaSource['kind'] | 'vtt'
 type CatalogSource = MediaSource & { anime: string; episode?: number; label: string }
@@ -1187,7 +1193,7 @@ export default function App() {
   function clearRecent() { setHistory([]); setProgressMap({}) }
   const isStremioSaved = (item: StremioMetaPreview) => savedStremio.some((x) => stremioKey(x) === stremioKey(item))
 
-  return <div className="relative min-h-screen overflow-x-hidden text-ink">
+  return <div className="relative min-h-screen overflow-x-hidden bg-canvas pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-ink lg:pb-0">
     <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a0a0a] shadow-[0_8px_28px_#0005] supports-backdrop-filter:bg-black/78 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150">
       <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-8 lg:grid-cols-[auto_auto_minmax(140px,1fr)_auto] lg:gap-x-6 lg:px-12 xl:gap-x-10">
         <button type="button" onClick={() => navigate('Inicio')} aria-label="WAZAANIMES, inicio" className="col-start-1 row-start-1 flex min-h-[60px] w-fit items-center gap-2.5 lg:min-h-[68px]">
@@ -1195,19 +1201,19 @@ export default function App() {
           <span className="font-display text-[30px] leading-none font-extrabold tracking-[.025em] uppercase">WAZA<span className="text-accent">ANIMES</span></span>
         </button>
         <nav aria-label="Principal" className="col-start-2 row-start-1 hidden lg:flex lg:gap-5 xl:gap-8">
-          {(['Inicio', 'Explorar', 'Mi lista'] as const).map((item) => (
+          {navigation.map(({ title }) => (
             <button
-              key={item}
+              key={title}
               type="button"
-              aria-current={!searching && item === view ? 'page' : undefined}
-              onClick={() => navigate(item)}
+              aria-current={!searching && title === view ? 'page' : undefined}
+              onClick={() => navigate(title)}
               className={`relative min-h-[68px] px-2 text-sm font-semibold whitespace-nowrap transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent after:content-[''] motion-safe:after:transition-transform ${
-                !searching && item === view
+                !searching && title === view
                   ? 'text-accent after:scale-x-100'
                   : 'text-muted after:scale-x-0 hover:bg-white/5 hover:text-white'
               }`}
             >
-              {item}
+              {title}
             </button>
           ))}
         </nav>
@@ -1358,53 +1364,34 @@ export default function App() {
       </div>
     </footer>
 
-    <nav
-      aria-label="Navegación inferior"
-      className={`fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] lg:hidden ${
-        compactNav ? 'translate-y-2 scale-[0.94]' : 'translate-y-0 scale-100'
-      }`}
-    >
-      <div
-        className={`relative flex items-center gap-1 rounded-full border border-white/15 bg-[#111216]/88 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] ${
-          compactNav ? 'w-fit px-2' : 'w-full max-w-sm justify-between'
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+      <nav
+        aria-label="Navegación inferior"
+        className={`pointer-events-auto mx-auto grid max-w-full grid-cols-3 gap-1 rounded-full border border-white/25 bg-[#151519] bg-linear-to-br from-white/12 to-white/2 p-1 shadow-[inset_0_1px_0_#ffffff24,0_8px_28px_#0009] transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] supports-backdrop-filter:bg-[#121218]/64 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 ${
+          compactNav ? 'w-[clamp(14rem,62%,16.5rem)] scale-[0.95]' : 'w-[clamp(15rem,76%,19rem)] scale-100'
         }`}
       >
-        {(
-          [
-            { id: 'Inicio', label: 'Inicio', Icon: HomeRoundedIcon },
-            { id: 'Explorar', label: 'Explorar', Icon: ExploreRoundedIcon },
-            { id: 'Mi lista', label: 'Mi lista', Icon: BookmarkRoundedIcon },
-          ] as const
-        ).map(({ id, label, Icon: NavIcon }) => {
-          const active = !searching && view === id
+        {navigation.map(({ title, icon }) => {
+          const isCurrent = !searching && title === view
           return (
             <button
-              key={id}
+              key={title}
               type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(id)}
-              className={`relative flex min-h-12 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] active:scale-90 ${
-                active
-                  ? 'bg-[#ff6935] text-[#170a05] shadow-[0_4px_16px_rgba(255,105,53,0.45)]'
-                  : 'text-muted hover:bg-white/8 hover:text-white'
+              aria-current={isCurrent ? 'page' : undefined}
+              onClick={() => navigate(title)}
+              className={`flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 rounded-full border px-1 text-xs leading-none font-semibold whitespace-nowrap motion-safe:transition-colors ${
+                isCurrent
+                  ? 'border-[#ff9766] bg-accent text-[#190b04] shadow-[inset_0_1px_0_#ffffff70,0_2px_12px_#ff693535]'
+                  : 'border-transparent text-ink hover:bg-white/12'
               }`}
             >
-              <NavIcon
-                fontSize="small"
-                className={`transition-transform duration-300 ${active ? 'scale-110' : 'scale-100'}`}
-              />
-              <span
-                className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
-                  compactNav && !active ? 'max-w-0 opacity-0' : 'max-w-20 opacity-100'
-                }`}
-              >
-                {label}
-              </span>
+              <Icon name={icon} size={20} />
+              <span className={compactNav && !isCurrent ? 'sr-only' : ''}>{title}</span>
             </button>
           )
         })}
-      </div>
-    </nav>
+      </nav>
+    </div>
 
     <AddonPanel
       addons={addons}
@@ -1445,3 +1432,8 @@ export default function App() {
     </dialog>
   </div>
 }
+```[cite: 7, 8]
+
+### Verificación
+* Corré `npx tsc --noEmit` (o `pnpm exec tsc --noEmit`) y `npm run build` para confirmar que no pide `@mui/icons-material`.
+* Si querés que esa cápsula también aparezca en PC (`wazaanimes.pages.dev`), sacá `lg:hidden` del `div` que envuelve al `<nav aria-label="Navegación inferior">`[cite: 7].
