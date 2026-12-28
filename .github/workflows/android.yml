@@ -17,14 +17,19 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: 17
-      - run: |
+      - name: Instalar dependencias y sincronizar Capacitor
+        run: |
           npm install
+          npm install --no-save @capacitor/cli @capacitor/android
+          npm run build
           npx cap sync android
-      - working-directory: android
+      - name: Compilar APK Debug
+        working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Subir APK para descargar
+        uses: actions/upload-artifact@v4
         with:
           name: Waza-Animes-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
