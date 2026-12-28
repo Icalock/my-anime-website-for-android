@@ -1173,7 +1173,7 @@ export default function App() {
     if (!details && dialog.current?.open) dialog.current.close()
   }, [details])
 
-  function navigate(next: View) { setView(next); setQuery(''); window.scrollTo(0, 0) }
+  function navigate(next: View) { setView(next); setQuery(''); setCompactNav(false); window.scrollTo(0, 0) }
   function toggleSavedStremio(item: StremioMetaPreview) { const k = stremioKey(item); setSavedStremio((prev) => prev.some((x) => stremioKey(x) === k) ? prev.filter((x) => stremioKey(x) !== k) : [...prev, item]) }
   function openStremio(item: StremioMetaPreview) {
     const k = stremioKey(item)
@@ -1189,17 +1189,34 @@ export default function App() {
 
   return <div className="relative min-h-screen overflow-x-hidden text-ink">
     <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a0a0a] shadow-[0_8px_28px_#0005] supports-backdrop-filter:bg-black/78 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150">
-      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-8 lg:grid-cols-[auto_minmax(160px,1fr)_auto] lg:gap-x-6 lg:px-12">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-8 lg:grid-cols-[auto_auto_minmax(140px,1fr)_auto] lg:gap-x-6 lg:px-12 xl:gap-x-10">
         <button type="button" onClick={() => navigate('Inicio')} aria-label="WAZAANIMES, inicio" className="col-start-1 row-start-1 flex min-h-[60px] w-fit items-center gap-2.5 lg:min-h-[68px]">
           <span className="grid size-9 place-items-center rounded-[10px] bg-accent text-[#170a05]"><Icon name="flame" size={23} /></span>
           <span className="font-display text-[30px] leading-none font-extrabold tracking-[.025em] uppercase">WAZA<span className="text-accent">ANIMES</span></span>
         </button>
-        <button type="button" aria-haspopup="dialog" aria-controls="addon-panel" onClick={() => addonDialog.current?.showModal()} className="col-start-2 row-start-1 flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/6 px-3 text-sm font-bold transition-colors hover:border-accent hover:text-accent lg:col-start-3">
+        <nav aria-label="Principal" className="col-start-2 row-start-1 hidden lg:flex lg:gap-5 xl:gap-8">
+          {(['Inicio', 'Explorar', 'Mi lista'] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-current={!searching && item === view ? 'page' : undefined}
+              onClick={() => navigate(item)}
+              className={`relative min-h-[68px] px-2 text-sm font-semibold whitespace-nowrap transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent after:content-[''] motion-safe:after:transition-transform ${
+                !searching && item === view
+                  ? 'text-accent after:scale-x-100'
+                  : 'text-muted after:scale-x-0 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
+        <button type="button" aria-haspopup="dialog" aria-controls="addon-panel" onClick={() => addonDialog.current?.showModal()} className="col-start-2 row-start-1 flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/6 px-3 text-sm font-bold transition-colors hover:border-accent hover:text-accent lg:col-start-4">
           <span className="text-accent"><Icon name="addon" size={17} /></span>
           Extensiones
           {activeStremioAddons.length > 0 && <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-[#190b04]">{activeStremioAddons.length}</span>}
         </button>
-        <div className="relative col-span-2 col-start-1 row-start-2 mb-2 w-full justify-self-end lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:max-w-[360px]">
+        <div className="relative col-span-2 col-start-1 row-start-2 mb-1.5 w-full justify-self-end lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mb-0 lg:max-w-[320px]">
           <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"><Icon name="search" size={17} /></span>
           <input ref={search} type="search" aria-label="Buscar anime o serie" placeholder="Buscar anime o serie..." value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 w-full appearance-none rounded-xl border border-white/15 bg-white/7 pr-11 pl-10 text-base text-ink transition-colors placeholder:text-muted focus:border-accent lg:text-sm [&::-webkit-search-cancel-button]:hidden" />
           {query ? <button type="button" onClick={() => { setQuery(''); search.current?.focus() }} aria-label="Borrar búsqueda" className="absolute top-0 right-0 grid size-11 place-items-center text-muted hover:text-white"><Icon name="close" size={17} /></button> : <kbd aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 hidden h-6 w-6 -translate-y-1/2 place-items-center rounded border border-[#393a43] text-sm text-muted sm:grid">/</kbd>}
@@ -1365,10 +1382,7 @@ export default function App() {
               key={id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => {
-                setCompactNav(false)
-                navigate(id)
-              }}
+              onClick={() => navigate(id)}
               className={`relative flex min-h-12 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] active:scale-90 ${
                 active
                   ? 'bg-[#ff6935] text-[#170a05] shadow-[0_4px_16px_rgba(255,105,53,0.45)]'
@@ -1404,7 +1418,7 @@ export default function App() {
       dialog={addonDialog}
     />
 
-    <dialog ref={dialog} onClose={() => setDetails(null)} onClick={(e) => { if (e.target === e.currentTarget) setDetails(null) }} className="fixed inset-0 m-auto max-h-[95dvh] w-[calc(100%-0.75rem)] max-w-[1000px] overflow-auto rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/75 backdrop:backdrop-blur-sm sm:max-h-[92dvh] sm:w-[calc(100%-1.5rem)] motion-safe:open:animate-enter">
+    <dialog ref={dialog} onClose={() => setDetails(null)} onClick={(e) => { if (e.target === e.currentTarget) setDetails(null) }} className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[1000px] overflow-auto rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/75 backdrop:backdrop-blur-sm motion-safe:open:animate-enter">
       {details && <div>
         <div className="relative h-48 bg-canvas sm:h-56">
           <Art key={stremioKey(details.item)} src={details.item.background ?? details.item.poster ?? ''} color="#262936" className="size-full object-cover object-[center_30%]" />
