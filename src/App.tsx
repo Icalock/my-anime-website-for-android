@@ -23,9 +23,9 @@ const paths: Record<string, ReactNode> = {
   star: <path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="currentColor" stroke="none" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   bookmark: <path d="M6 4h12v16l-6-4-6 4Z" />,
-  home: <path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z" />,
-  library: <><rect x="3" y="4" width="5" height="16" rx="1" /><rect x="8" y="4" width="5" height="16" rx="1" /><path d="m14 6 4-1 4 14-4 1z" /></>,
-  list: <><path d="m3 6 1 1 2-2M9 6h12m-18 6 1 1 2-2m3 1h12m-18 6 1 1 2-2m3 1h12" /></>,
+  home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />,
+  library: <path d="M5 5v14M9 5v14M13 6l5 13" />,
+  list: <path d="M9 6h11M9 12h11M9 18h11M5 6h.01M5 12h.01M5 18h.01" />,
   addon: <path d="M20 9h-3V6a2 2 0 0 0-4 0v3H9V6a2 2 0 0 0-4 0v3H3v4h3a2 2 0 0 1 0 4H3v4h6v-3a2 2 0 0 1 4 0v3h7v-4h-3a2 2 0 0 1 0-4h3Z" />,
   external: <><path d="M14 4h6v6" /><path d="M10 14 20 4" /><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5" /></>,
   copy: <><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
@@ -100,7 +100,7 @@ function formatTime(sec: number) {
 }
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
-  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
 function Art({ src, className = '', color }: { src: string; className?: string; color: string }) {
@@ -1364,29 +1364,29 @@ export default function App() {
       </div>
     </footer>
 
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
       <nav
         aria-label="Navegación inferior"
-        className={`pointer-events-auto mx-auto grid max-w-full grid-cols-3 gap-1 rounded-full border border-white/25 bg-[#151519] bg-linear-to-br from-white/12 to-white/2 p-1 shadow-[inset_0_1px_0_#ffffff24,0_8px_28px_#0009] transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] supports-backdrop-filter:bg-[#121218]/64 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 ${
-          compactNav ? 'w-[clamp(14rem,62%,16.5rem)] scale-[0.95]' : 'w-[clamp(15rem,76%,19rem)] scale-100'
+        className={`pointer-events-auto flex items-center gap-1 rounded-full border border-white/20 bg-[#14161c]/85 p-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl backdrop-saturate-150 transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] ${
+          compactNav ? 'w-fit scale-[0.95] px-2' : 'w-full max-w-[330px] justify-between scale-100'
         }`}
       >
         {navigation.map(({ title, icon }) => {
-          const isCurrent = !searching && title === view
+          const active = !searching && view === title
           return (
             <button
               key={title}
               type="button"
-              aria-current={isCurrent ? 'page' : undefined}
+              aria-current={active ? 'page' : undefined}
               onClick={() => navigate(title)}
-              className={`flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 rounded-full border px-1 text-xs leading-none font-semibold whitespace-nowrap motion-safe:transition-colors ${
-                isCurrent
-                  ? 'border-[#ff9766] bg-accent text-[#190b04] shadow-[inset_0_1px_0_#ffffff70,0_2px_12px_#ff693535]'
-                  : 'border-transparent text-ink hover:bg-white/12'
+              className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-3.5 py-1.5 text-[11px] leading-none font-bold tracking-tight whitespace-nowrap transition-all duration-200 active:scale-95 ${
+                active
+                  ? 'bg-[#ff6935] text-[#141519] shadow-[0_6px_18px_rgba(255,105,53,0.45)]'
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
               <Icon name={icon} size={20} />
-              <span className={compactNav && !isCurrent ? 'sr-only' : ''}>{title}</span>
+              <span className={compactNav && !active ? 'hidden' : 'block'}>{title}</span>
             </button>
           )
         })}
@@ -1432,8 +1432,3 @@ export default function App() {
     </dialog>
   </div>
 }
-```[cite: 7, 8]
-
-### Verificación
-* Corré `npx tsc --noEmit` (o `pnpm exec tsc --noEmit`) y `npm run build` para confirmar que no pide `@mui/icons-material`.
-* Si querés que esa cápsula también aparezca en PC (`wazaanimes.pages.dev`), sacá `lg:hidden` del `div` que envuelve al `<nav aria-label="Navegación inferior">`[cite: 7].
