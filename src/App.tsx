@@ -966,7 +966,6 @@ export default function App() {
   const [defaultErrors, setDefaultErrors] = useState<Record<string, string>>({})
   const [retrySeed, setRetrySeed] = useState(0)
   const [details, setDetails] = useState<Details | null>(null)
-  const [compactNav, setCompactNav] = useState(false)
 
   const [stremioCatalog, setStremioCatalog] = useState<StremioMetaPreview[]>([])
   const [catalogLoading, setCatalogLoading] = useState(false)
@@ -1179,7 +1178,7 @@ export default function App() {
     if (!details && dialog.current?.open) dialog.current.close()
   }, [details])
 
-  function navigate(next: View) { setView(next); setQuery(''); setCompactNav(false); window.scrollTo(0, 0) }
+  function navigate(next: View) { setView(next); setQuery(''); window.scrollTo(0, 0) }
   function toggleSavedStremio(item: StremioMetaPreview) { const k = stremioKey(item); setSavedStremio((prev) => prev.some((x) => stremioKey(x) === k) ? prev.filter((x) => stremioKey(x) !== k) : [...prev, item]) }
   function openStremio(item: StremioMetaPreview) {
     const k = stremioKey(item)
@@ -1194,7 +1193,18 @@ export default function App() {
   const isStremioSaved = (item: StremioMetaPreview) => savedStremio.some((x) => stremioKey(x) === stremioKey(item))
 
   return <div className="relative min-h-screen overflow-x-hidden bg-canvas pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-ink lg:pb-0">
-    <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a0a0a] shadow-[0_8px_28px_#0005] supports-backdrop-filter:bg-black/78 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+      <nav aria-label="Principal" className="pointer-events-auto mx-auto grid w-[clamp(15rem,76%,19rem)] max-w-full grid-cols-3 gap-1 rounded-full border border-white/25 bg-[#151519] bg-linear-to-br from-white/12 to-white/2 p-1 shadow-[inset_0_1px_0_#ffffff24,0_8px_28px_#0009] supports-backdrop-filter:bg-[#121218]/64 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150">
+        {navigation.map(({ title, icon }) => {
+          const isCurrent = !searching && title === view
+          return <button key={title} type="button" aria-current={isCurrent ? 'page' : undefined} onClick={() => navigate(title)} className={`flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-1 rounded-full border px-1 text-sm leading-none font-semibold whitespace-nowrap motion-safe:transition-colors ${isCurrent ? 'border-[#ff9766] bg-accent text-[#190b04] shadow-[inset_0_1px_0_#ffffff70,0_2px_12px_#ff693535]' : 'border-transparent text-ink hover:bg-white/12'}`}>
+            <Icon name={icon} size={21} />
+            {title}
+          </button>
+        })}
+      </nav>
+    </div>
+    <header className="bg-black lg:sticky lg:top-0 lg:z-30 lg:border-b lg:border-white/12 lg:bg-[#0a0a0a] lg:shadow-[0_8px_28px_#0005] lg:supports-backdrop-filter:bg-black/78 lg:supports-backdrop-filter:backdrop-blur-xl lg:supports-backdrop-filter:backdrop-saturate-150 [@media(max-height:440px)_and_(orientation:landscape)]:static">
       <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-8 lg:grid-cols-[auto_auto_minmax(140px,1fr)_auto] lg:gap-x-6 lg:px-12 xl:gap-x-10">
         <button type="button" onClick={() => navigate('Inicio')} aria-label="WAZAANIMES, inicio" className="col-start-1 row-start-1 flex min-h-[60px] w-fit items-center gap-2.5 lg:min-h-[68px]">
           <span className="grid size-9 place-items-center rounded-[10px] bg-accent text-[#170a05]"><Icon name="flame" size={23} /></span>
@@ -1363,35 +1373,6 @@ export default function App() {
         <a href="https://instagram.com/dj.waza" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">IG @dj.waza</a>
       </div>
     </footer>
-
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <nav
-        aria-label="Navegación inferior"
-        className={`pointer-events-auto flex items-center gap-1 rounded-full border border-white/20 bg-[#14161c]/85 p-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl backdrop-saturate-150 transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] ${
-          compactNav ? 'w-fit scale-[0.95] px-2' : 'w-full max-w-[330px] justify-between scale-100'
-        }`}
-      >
-        {navigation.map(({ title, icon }) => {
-          const active = !searching && view === title
-          return (
-            <button
-              key={title}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(title)}
-              className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-3.5 py-1.5 text-[11px] leading-none font-bold tracking-tight whitespace-nowrap transition-all duration-200 active:scale-95 ${
-                active
-                  ? 'bg-[#ff6935] text-[#141519] shadow-[0_6px_18px_rgba(255,105,53,0.45)]'
-                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <Icon name={icon} size={20} />
-              <span className={compactNav && !active ? 'hidden' : 'block'}>{title}</span>
-            </button>
-          )
-        })}
-      </nav>
-    </div>
 
     <AddonPanel
       addons={addons}
