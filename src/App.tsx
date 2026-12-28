@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
+import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
+import BookmarkRoundedIcon from '@mui/icons-material/BookmarkRounded'
 
 const PREFERRED_ADDON_NAME = 'Anime Kitsu'
 const BLOCKED_STREAM_HOSTS = ['yourupload', 'your upload', 'uqload']
@@ -957,6 +960,7 @@ export default function App() {
   const [defaultErrors, setDefaultErrors] = useState<Record<string, string>>({})
   const [retrySeed, setRetrySeed] = useState(0)
   const [details, setDetails] = useState<Details | null>(null)
+  const [compactNav, setCompactNav] = useState(false)
 
   const [stremioCatalog, setStremioCatalog] = useState<StremioMetaPreview[]>([])
   const [catalogLoading, setCatalogLoading] = useState(false)
@@ -968,6 +972,7 @@ export default function App() {
   const search = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const addonDialog = useRef<HTMLDialogElement>(null)
+  const lastScrollYRef = useRef(0)
 
   useEffect(() => { writeStorage(STORAGE_KEYS.savedStremio, savedStremio) }, [savedStremio])
   useEffect(() => { writeStorage(STORAGE_KEYS.history, history) }, [history])
@@ -975,6 +980,18 @@ export default function App() {
   useEffect(() => { writeStorage(STORAGE_KEYS.addons, addons) }, [addons])
   useEffect(() => { writeStorage(STORAGE_KEYS.proxy, proxy) }, [proxy])
   useEffect(() => { writeStorage(STORAGE_KEYS.dismissedDefaults, dismissedDefaults) }, [dismissedDefaults])
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY
+      const prev = lastScrollYRef.current
+      if (y > 90 && y - prev > 10) setCompactNav(true)
+      else if (prev - y > 10 || y < 32) setCompactNav(false)
+      lastScrollYRef.current = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   async function installByUrl(rawUrl: string, explicitConfigureUrl?: string): Promise<Addon> {
     const { addon } = await fetchManifestWithFallback(rawUrl, proxy)
@@ -1172,34 +1189,17 @@ export default function App() {
 
   return <div className="relative min-h-screen overflow-x-hidden text-ink">
     <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a0a0a] shadow-[0_8px_28px_#0005] supports-backdrop-filter:bg-black/78 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150">
-      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-8 lg:grid-cols-[auto_auto_minmax(140px,1fr)_auto] lg:gap-x-6 lg:px-12 xl:gap-x-10">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-8 lg:grid-cols-[auto_minmax(160px,1fr)_auto] lg:gap-x-6 lg:px-12">
         <button type="button" onClick={() => navigate('Inicio')} aria-label="WAZAANIMES, inicio" className="col-start-1 row-start-1 flex min-h-[60px] w-fit items-center gap-2.5 lg:min-h-[68px]">
           <span className="grid size-9 place-items-center rounded-[10px] bg-accent text-[#170a05]"><Icon name="flame" size={23} /></span>
           <span className="font-display text-[30px] leading-none font-extrabold tracking-[.025em] uppercase">WAZA<span className="text-accent">ANIMES</span></span>
         </button>
-        <nav aria-label="Principal" className="col-span-2 col-start-1 row-start-3 grid grid-cols-3 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:flex lg:gap-5 xl:gap-8">
-          {(['Inicio', 'Explorar', 'Mi lista'] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-current={!searching && item === view ? 'page' : undefined}
-              onClick={() => navigate(item)}
-              className={`relative min-h-11 rounded-t-lg px-2 text-sm font-semibold whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent after:content-[''] motion-safe:after:transition-transform lg:min-h-[68px] lg:rounded-none lg:after:inset-x-1 ${
-                !searching && item === view
-                  ? 'bg-accent/10 text-accent after:scale-x-100 lg:bg-transparent'
-                  : 'text-muted after:scale-x-0 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
-        <button type="button" aria-haspopup="dialog" aria-controls="addon-panel" onClick={() => addonDialog.current?.showModal()} className="col-start-2 row-start-1 flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/6 px-3 text-sm font-bold transition-colors hover:border-accent hover:text-accent lg:col-start-4">
+        <button type="button" aria-haspopup="dialog" aria-controls="addon-panel" onClick={() => addonDialog.current?.showModal()} className="col-start-2 row-start-1 flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/6 px-3 text-sm font-bold transition-colors hover:border-accent hover:text-accent lg:col-start-3">
           <span className="text-accent"><Icon name="addon" size={17} /></span>
           Extensiones
           {activeStremioAddons.length > 0 && <span className="rounded bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-[#190b04]">{activeStremioAddons.length}</span>}
         </button>
-        <div className="relative col-span-2 col-start-1 row-start-2 mb-1.5 w-full justify-self-end lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mb-0 lg:max-w-[320px]">
+        <div className="relative col-span-2 col-start-1 row-start-2 mb-2 w-full justify-self-end lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mb-0 lg:max-w-[360px]">
           <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"><Icon name="search" size={17} /></span>
           <input ref={search} type="search" aria-label="Buscar anime o serie" placeholder="Buscar anime o serie..." value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 w-full appearance-none rounded-xl border border-white/15 bg-white/7 pr-11 pl-10 text-base text-ink transition-colors placeholder:text-muted focus:border-accent lg:text-sm [&::-webkit-search-cancel-button]:hidden" />
           {query ? <button type="button" onClick={() => { setQuery(''); search.current?.focus() }} aria-label="Borrar búsqueda" className="absolute top-0 right-0 grid size-11 place-items-center text-muted hover:text-white"><Icon name="close" size={17} /></button> : <kbd aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 hidden h-6 w-6 -translate-y-1/2 place-items-center rounded border border-[#393a43] text-sm text-muted sm:grid">/</kbd>}
@@ -1207,7 +1207,7 @@ export default function App() {
       </div>
     </header>
 
-    <main className="mx-auto max-w-[1440px] px-3 pt-4 pb-12 sm:px-8 sm:pt-6 lg:px-12">
+    <main className="mx-auto max-w-[1440px] px-3 pt-4 pb-24 sm:px-8 sm:pt-6 lg:px-12 lg:pb-12">
       {!searching && view === 'Inicio' && (
         <>
           <section className="mb-8 rounded-2xl border border-line bg-panel p-5 sm:p-7 motion-safe:animate-enter">
@@ -1334,12 +1334,63 @@ export default function App() {
       )}
     </main>
 
-    <footer className="border-t border-line">
+    <footer className="border-t border-line pb-20 lg:pb-0">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-sm text-muted sm:px-8 lg:px-12">
         <span className="font-bold text-ink">WAZAANIMES · Hecho por mí</span>
         <a href="https://instagram.com/dj.waza" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">IG @dj.waza</a>
       </div>
     </footer>
+
+    <nav
+      aria-label="Navegación inferior"
+      className={`fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] lg:hidden ${
+        compactNav ? 'translate-y-2 scale-[0.94]' : 'translate-y-0 scale-100'
+      }`}
+    >
+      <div
+        className={`relative flex items-center gap-1 rounded-full border border-white/15 bg-[#111216]/88 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.65)] backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] ${
+          compactNav ? 'w-fit px-2' : 'w-full max-w-sm justify-between'
+        }`}
+      >
+        {(
+          [
+            { id: 'Inicio', label: 'Inicio', Icon: HomeRoundedIcon },
+            { id: 'Explorar', label: 'Explorar', Icon: ExploreRoundedIcon },
+            { id: 'Mi lista', label: 'Mi lista', Icon: BookmarkRoundedIcon },
+          ] as const
+        ).map(({ id, label, Icon: NavIcon }) => {
+          const active = !searching && view === id
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-current={active ? 'page' : undefined}
+              onClick={() => {
+                setCompactNav(false)
+                navigate(id)
+              }}
+              className={`relative flex min-h-12 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold transition-all duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)] active:scale-90 ${
+                active
+                  ? 'bg-[#ff6935] text-[#170a05] shadow-[0_4px_16px_rgba(255,105,53,0.45)]'
+                  : 'text-muted hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              <NavIcon
+                fontSize="small"
+                className={`transition-transform duration-300 ${active ? 'scale-110' : 'scale-100'}`}
+              />
+              <span
+                className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
+                  compactNav && !active ? 'max-w-0 opacity-0' : 'max-w-20 opacity-100'
+                }`}
+              >
+                {label}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </nav>
 
     <AddonPanel
       addons={addons}
@@ -1353,7 +1404,7 @@ export default function App() {
       dialog={addonDialog}
     />
 
-    <dialog ref={dialog} onClose={() => setDetails(null)} onClick={(e) => { if (e.target === e.currentTarget) setDetails(null) }} className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[1000px] overflow-auto rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/75 backdrop:backdrop-blur-sm motion-safe:open:animate-enter">
+    <dialog ref={dialog} onClose={() => setDetails(null)} onClick={(e) => { if (e.target === e.currentTarget) setDetails(null) }} className="fixed inset-0 m-auto max-h-[95dvh] w-[calc(100%-0.75rem)] max-w-[1000px] overflow-auto rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/75 backdrop:backdrop-blur-sm sm:max-h-[92dvh] sm:w-[calc(100%-1.5rem)] motion-safe:open:animate-enter">
       {details && <div>
         <div className="relative h-48 bg-canvas sm:h-56">
           <Art key={stremioKey(details.item)} src={details.item.background ?? details.item.poster ?? ''} color="#262936" className="size-full object-cover object-[center_30%]" />
