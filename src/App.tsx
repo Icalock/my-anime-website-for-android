@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 
-const IPA_DOWNLOAD_URL = '/WazaAnime.ipa'
 const PREFERRED_ADDON_NAME = 'Anime Kitsu'
 const BLOCKED_STREAM_HOSTS = ['yourupload', 'your upload', 'uqload']
 
 const DEFAULT_ADDON_URLS: string[] = [
   'https://anime-kitsu.strem.fun/manifest.json',
-  'https://www.anime-layom-test.tech/manifest.json',
+  'https://pigamer37.alwaysdata.net/manifest.json',
+  'https://anime-layom-test.tech/manifest.json',
   'https://animes-addon.vercel.app/manifest.json',
 ]
 
@@ -31,12 +31,12 @@ const paths: Record<string, ReactNode> = {
 }
 
 const STORAGE_KEYS = {
-  addons: 'wazaanimes.addons.v1',
+  addons: 'wazaanimes.addons.v2',
   savedStremio: 'wazaanimes.savedStremio.v1',
   history: 'wazaanimes.history.v1',
   progress: 'wazaanimes.progress.v1',
   proxy: 'wazaanimes.proxy.v1',
-  dismissedDefaults: 'wazaanimes.dismissedDefaults.v1',
+  dismissedDefaults: 'wazaanimes.dismissedDefaults.v2',
 }
 
 type WatchProgress = {
@@ -461,12 +461,24 @@ function episodeDisplayLabel(video: StremioVideo, index: number) {
   return `${seasonPrefix}Ep. ${num}`
 }
 
-function AddonPanel({ addons, onChange, proxy, onProxyChange, onDismissDefault, installByUrl, dialog }: {
+function AddonPanel({
+  addons,
+  onChange,
+  proxy,
+  onProxyChange,
+  onDismissDefault,
+  onRetryDefaults,
+  defaultErrors,
+  installByUrl,
+  dialog,
+}: {
   addons: Addon[]
   onChange: (update: (previous: Addon[]) => Addon[]) => void
   proxy: string
   onProxyChange: (next: string) => void
   onDismissDefault: (url: string) => void
+  onRetryDefaults: () => void
+  defaultErrors: Record<string, string>
   installByUrl: (rawUrl: string, explicitConfigureUrl?: string) => Promise<Addon>
   dialog: RefObject<HTMLDialogElement | null>
 }) {
@@ -491,6 +503,8 @@ function AddonPanel({ addons, onChange, proxy, onProxyChange, onDismissDefault, 
     }
   }
 
+  const failedDefaults = Object.entries(defaultErrors)
+
   return <dialog ref={dialog} id="addon-panel" aria-labelledby="addons-title" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }} className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[560px] overflow-y-auto border-l border-line bg-canvas p-0 text-ink backdrop:bg-black/75 backdrop:backdrop-blur-sm motion-safe:open:animate-drawer-in">
     <div className="min-h-full">
       <div className="flex items-start justify-between gap-3 border-b border-line bg-panel px-5 py-5">
@@ -511,10 +525,23 @@ function AddonPanel({ addons, onChange, proxy, onProxyChange, onDismissDefault, 
           </div>
         </form>
         <section>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-2xl font-bold uppercase">Instalados ({addons.length})</h3>
-            <span className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-muted">{activeCount} activos</span>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={onRetryDefaults} className={action}>Reintentar por defecto</button>
+              <span className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-muted">{activeCount} activos</span>
+            </div>
           </div>
+          {failedDefaults.length > 0 && (
+            <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              <p className="font-bold uppercase">Algunas extensiones por defecto no respondieron:</p>
+              <ul className="mt-1.5 space-y-1">
+                {failedDefaults.map(([failedUrl, reason]) => (
+                  <li key={failedUrl} className="break-all">{failedUrl} — {reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <ul className="grid gap-2">
             {addons.map((addon) => <li key={addon.url} className="rounded-xl border border-line bg-panel p-3.5">
               <p className="font-bold">{addon.name}</p>
@@ -860,6 +887,8 @@ export default function App() {
   const [addons, setAddons] = useState<Addon[]>(() => readStorage<Addon[]>(STORAGE_KEYS.addons, []))
   const [proxy, setProxy] = useState<string>(() => readStorage<string>(STORAGE_KEYS.proxy, DEFAULT_LOCAL_PROXY))
   const [dismissedDefaults, setDismissedDefaults] = useState<string[]>(() => readStorage<string[]>(STORAGE_KEYS.dismissedDefaults, []))
+  const [defaultErrors, setDefaultErrors] = useState<Record<string, string>>({})
+  const [retrySeed, setRetrySeed] = useState(0)
   const [details, setDetails] = useState<Details | null>(null)
 
   const [stremioCatalog, setStremioCatalog] = useState<StremioMetaPreview[]>([])
@@ -872,7 +901,6 @@ export default function App() {
   const search = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const addonDialog = useRef<HTMLDialogElement>(null)
-  const seededDefaultsRef = useRef(false)
 
   useEffect(() => { writeStorage(STORAGE_KEYS.savedStremio, savedStremio) }, [savedStremio])
   useEffect(() => { writeStorage(STORAGE_KEYS.history, history) }, [history])
@@ -893,12 +921,16 @@ export default function App() {
       return copy
     })
     setDismissedDefaults((prev) => prev.filter((u) => u !== addon.url))
+    setDefaultErrors((prev) => {
+      const next = { ...prev }
+      delete next[addon.url]
+      return next
+    })
     return addon
   }
 
   useEffect(() => {
-    if (seededDefaultsRef.current || !DEFAULT_ADDON_URLS.length) return
-    seededDefaultsRef.current = true
+    if (!DEFAULT_ADDON_URLS.length) return
 
     const currentAddons = readStorage<Addon[]>(STORAGE_KEYS.addons, [])
     const dismissed = readStorage<string[]>(STORAGE_KEYS.dismissedDefaults, [])
@@ -912,14 +944,28 @@ export default function App() {
       missing.map(async (rawUrl) => {
         const normalized = normalizeManifestUrl(rawUrl)
         const data = await fetchJson<unknown>(normalized.manifestUrl, proxy)
-        return parseAddon(data, normalized.manifestUrl, normalized.configureUrl)
+        return {
+          url: rawUrl,
+          addon: parseAddon(data, normalized.manifestUrl, normalized.configureUrl),
+        }
       }),
     ).then((results) => {
       if (cancelled) return
-      const installed = results
-        .filter((r): r is PromiseFulfilledResult<Addon> => r.status === 'fulfilled')
-        .map((r) => r.value)
+      const installed: Addon[] = []
+      const nextErrors: Record<string, string> = {}
+
+      results.forEach((r, idx) => {
+        const targetUrl = missing[idx]
+        if (r.status === 'fulfilled') {
+          installed.push(r.value.addon)
+        } else {
+          nextErrors[targetUrl] = r.reason instanceof Error ? r.reason.message : 'Error de red'
+        }
+      })
+
+      setDefaultErrors((prev) => ({ ...prev, ...nextErrors }))
       if (!installed.length) return
+
       setAddons((prev) => {
         const map = new Map(prev.map((a) => [a.url, a]))
         for (const addon of installed) {
@@ -932,7 +978,13 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [proxy])
+  }, [proxy, retrySeed])
+
+  const retryDefaultAddons = useCallback(() => {
+    setDismissedDefaults([])
+    setDefaultErrors({})
+    setRetrySeed((n) => n + 1)
+  }, [])
 
   const activeStremioAddons = useMemo(() => addons.filter((a): a is StremioAddon => a.format === 'stremio' && a.enabled), [addons])
 
@@ -1115,23 +1167,6 @@ export default function App() {
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <a
-                  href={IPA_DOWNLOAD_URL}
-                  download="WazaAnime.ipa"
-                  className="flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-canvas px-4 text-sm font-bold text-ink transition-colors hover:border-accent hover:text-accent"
-                >
-                  <span className="text-accent"><Icon name="apple" size={18} /></span>
-                  Descargar en iOS
-                </a>
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl border border-line bg-canvas/70 px-4 text-sm font-bold text-muted opacity-75"
-                >
-                  <Icon name="android" size={18} />
-                  Próximamente
-                </button>
-                <a
                   href="https://instagram.com/dj.waza"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1252,7 +1287,17 @@ export default function App() {
       </div>
     </footer>
 
-    <AddonPanel addons={addons} onChange={setAddons} proxy={proxy} onProxyChange={setProxy} onDismissDefault={(u) => setDismissedDefaults((p) => p.includes(u) ? p : [...p, u])} installByUrl={installByUrl} dialog={addonDialog} />
+    <AddonPanel
+      addons={addons}
+      onChange={setAddons}
+      proxy={proxy}
+      onProxyChange={setProxy}
+      onDismissDefault={(u) => setDismissedDefaults((p) => p.includes(u) ? p : [...p, u])}
+      onRetryDefaults={retryDefaultAddons}
+      defaultErrors={defaultErrors}
+      installByUrl={installByUrl}
+      dialog={addonDialog}
+    />
 
     <dialog ref={dialog} onClose={() => setDetails(null)} onClick={(e) => { if (e.target === e.currentTarget) setDetails(null) }} className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[1000px] overflow-auto rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/75 backdrop:backdrop-blur-sm motion-safe:open:animate-enter">
       {details && <div>
