@@ -1,0 +1,9 @@
+{
+	"appId": "com.wazawaza.anime",
+	"appName": "Waza Animes",
+	"webDir": "dist",
+	"server": {
+		"url": "https://my-anime-website-for-android.pages.dev/",
+		"cleartext": true
+	}
+}
