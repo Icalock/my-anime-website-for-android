@@ -5,8 +5,7 @@ const BLOCKED_STREAM_HOSTS = ['yourupload', 'your upload', 'uqload']
 
 const DEFAULT_ADDON_URLS: string[] = [
   'https://anime-kitsu.strem.fun/manifest.json',
-  'https://pigamer37.alwaysdata.net/manifest.json',
-  'https://anime-layom-test.tech/manifest.json',
+  'https://www.anime-layom-test.tech/manifest.json',
   'https://animes-addon.vercel.app/manifest.json',
 ]
 
@@ -26,8 +25,6 @@ const paths: Record<string, ReactNode> = {
   addon: <path d="M20 9h-3V6a2 2 0 0 0-4 0v3H9V6a2 2 0 0 0-4 0v3H3v4h3a2 2 0 0 1 0 4H3v4h6v-3a2 2 0 0 1 4 0v3h7v-4h-3a2 2 0 0 1 0-4h3Z" />,
   external: <><path d="M14 4h6v6" /><path d="M10 14 20 4" /><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5" /></>,
   copy: <><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
-  apple: <path d="M16.6 13c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.7 0-1.7-.7-2.8-.7-1.4 0-2.7.8-3.5 2.1-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.6 2.1 2.7 2.1 1.1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.8.7 1.2 0 1.9-1 2.6-2 .8-1.2 1.2-2.4 1.2-2.5-.1 0-2.1-.8-2.1-3.6ZM14.4 6.5c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.6-1.2Z" fill="currentColor" stroke="none" />,
-  android: <><path d="M7 10h10v6.5a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V10Z" /><path d="M8.5 10a3.5 3.5 0 0 1 7 0" /><path d="m9.5 6.8-1.2-2M14.5 6.8l1.2-2" /><circle cx="10.3" cy="8.3" r=".7" fill="currentColor" stroke="none" /><circle cx="13.7" cy="8.3" r=".7" fill="currentColor" stroke="none" /><path d="M4.5 11v4.5M19.5 11v4.5M10 18.5V21M14 18.5V21" /></>,
 }
 
 const STORAGE_KEYS = {
@@ -528,13 +525,13 @@ function AddonPanel({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-2xl font-bold uppercase">Instalados ({addons.length})</h3>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={onRetryDefaults} className={action}>Reintentar por defecto</button>
+              <button type="button" onClick={onRetryDefaults} className={action}>Reintentar</button>
               <span className="rounded-md border border-line px-2.5 py-1 text-xs font-bold text-muted">{activeCount} activos</span>
             </div>
           </div>
           {failedDefaults.length > 0 && (
             <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              <p className="font-bold uppercase">Algunas extensiones por defecto no respondieron:</p>
+              <p className="font-bold uppercase">No respondieron al cargar:</p>
               <ul className="mt-1.5 space-y-1">
                 {failedDefaults.map(([failedUrl, reason]) => (
                   <li key={failedUrl} className="break-all">{failedUrl} — {reason}</li>
@@ -944,10 +941,7 @@ export default function App() {
       missing.map(async (rawUrl) => {
         const normalized = normalizeManifestUrl(rawUrl)
         const data = await fetchJson<unknown>(normalized.manifestUrl, proxy)
-        return {
-          url: rawUrl,
-          addon: parseAddon(data, normalized.manifestUrl, normalized.configureUrl),
-        }
+        return { url: rawUrl, addon: parseAddon(data, normalized.manifestUrl, normalized.configureUrl) }
       }),
     ).then((results) => {
       if (cancelled) return
@@ -956,11 +950,8 @@ export default function App() {
 
       results.forEach((r, idx) => {
         const targetUrl = missing[idx]
-        if (r.status === 'fulfilled') {
-          installed.push(r.value.addon)
-        } else {
-          nextErrors[targetUrl] = r.reason instanceof Error ? r.reason.message : 'Error de red'
-        }
+        if (r.status === 'fulfilled') installed.push(r.value.addon)
+        else nextErrors[targetUrl] = r.reason instanceof Error ? r.reason.message : 'Error de red'
       })
 
       setDefaultErrors((prev) => ({ ...prev, ...nextErrors }))
@@ -975,9 +966,7 @@ export default function App() {
       })
     })
 
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [proxy, retrySeed])
 
   const retryDefaultAddons = useCallback(() => {
